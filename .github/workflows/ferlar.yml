@@ -1,0 +1,28 @@
+name: Sækja vegferla
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 3 * * 1'
+permissions:
+  contents: write
+jobs:
+  geometry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.FAERD_TOKEN || github.token }}
+      - name: Fetch geometry
+        run: |
+          curl --fail --location --compressed --retry 2 --max-time 180 'https://gagnaveita.vegagerdin.is/geoserver/gis/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=gis:faerdferlar2017_1&srsName=EPSG:4326&cql_filter=NAKVAEMNIFERLIS%3D0&outputFormat=application/json' -o ferlar.tmp
+          python -c "import json; d=json.load(open('ferlar.tmp')); assert d['type']=='FeatureCollection' and d['features']; assert any('idbutur' in [k.lower() for k in f['properties']] for f in d['features'])"
+          mv ferlar.tmp ferlar.geojson
+      - name: Publish geometry
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add ferlar.geojson
+          git diff --cached --quiet || git commit -m 'Update road geometry'
+          git pull --rebase origin main
+          git push origin main
