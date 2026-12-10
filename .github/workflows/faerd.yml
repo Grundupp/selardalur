@@ -8,10 +8,6 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: faerd
-  cancel-in-progress: false
-
 jobs:
   fetch:
     runs-on: ubuntu-latest
@@ -23,7 +19,11 @@ jobs:
 
       - name: Fetch and validate XML
         run: |
-          curl --fail --location --retry 2 --max-time 60 https://gagnaveita.vegagerdin.is/api/faerd2017_1 -o faerd.tmp
+          curl --fail --location --compressed --retry 2 --max-time 60 \
+            -H "Accept: application/xml" \
+            https://gagnaveita.vegagerdin.is/api/faerd2017_1 \
+            -o faerd.tmp
+          head -c 300 faerd.tmp
           python -c "import xml.etree.ElementTree as E; r=E.parse('faerd.tmp').getroot(); assert any(x.tag.split('}')[-1]=='Faerd2017' for x in r)"
           mv faerd.tmp faerd.xml
 
