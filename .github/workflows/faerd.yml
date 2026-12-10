@@ -1,0 +1,36 @@
+name: Sækja færðargögn
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/5 * * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: faerd
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.FAERD_TOKEN || github.token }}
+
+      - name: Fetch and validate XML
+        run: |
+          curl --fail --location --retry 2 --max-time 60 https://gagnaveita.vegagerdin.is/api/faerd2017_1 -o faerd.tmp
+          python -c "import xml.etree.ElementTree as E; r=E.parse('faerd.tmp').getroot(); assert any(x.tag.split('}')[-1]=='Faerd2017' for x in r)"
+          mv faerd.tmp faerd.xml
+
+      - name: Publish data
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add faerd.xml
+          git diff --cached --quiet || git commit -m 'Update road conditions'
+          git push origin main
